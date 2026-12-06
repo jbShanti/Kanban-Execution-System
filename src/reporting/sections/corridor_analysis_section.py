@@ -3,7 +3,7 @@ from __future__ import annotations
 from src.analytics.models import ExecutionReport
 
 
-def render_corridor_analysis_section(report: ExecutionReport) -> str:
+def render_corridor_analysis_section(report: ExecutionReport, style: str = "full") -> str:
     """
     ## Corridor Analysis
     
@@ -19,8 +19,15 @@ def render_corridor_analysis_section(report: ExecutionReport) -> str:
     critical ████████████ 40%
     high     ████████ 25%
     ...
+    
+    Args:
+        report: ExecutionReport with board summary data
+        style: "full" for detailed view, "compact" for morning brief table
     """
     lines: list[str] = []
+    
+    if style == "compact":
+        return _render_compact_corridor_table(report)
     
     lines.append("## Corridor Analysis")
     lines.append("")
@@ -95,7 +102,7 @@ def render_corridor_analysis_section(report: ExecutionReport) -> str:
         c.task_count for name, c in corridors.items() if "21-25" in name
     )
     high_value_tasks = sum(
-        c.task_count for name, c in corridors.items() 
+        c.task_count for name, c in corridors.items()
         if "16-20" in name or "21-25" in name
     )
     no_score_tasks = corridors.get("no_score", None)
@@ -106,6 +113,84 @@ def render_corridor_analysis_section(report: ExecutionReport) -> str:
     lines.append(f"- **Tasks Without Score**: {no_score_count} ({no_score_count/total_tasks*100:.1f}%)")
     lines.append(f"- **Total Score**: {total_score}")
     lines.append(f"- **Average Score**: {total_score/total_tasks:.1f}" if total_tasks > 0 else "- **Average Score**: N/A")
+    
+    lines.append("")
+    
+    return "\n".join(lines)
+
+
+def _render_compact_corridor_table(report: ExecutionReport) -> str:
+    """Render compact corridor status table for Morning Brief."""
+    lines: list[str] = []
+    
+    lines.append("## Corridor Status")
+    lines.append("")
+    
+    if report.board_summary is None:
+        lines.append("_Board summary data not available._")
+        lines.append("")
+        return "\n".join(lines)
+    
+    corridors = report.board_summary.score_corridors
+    
+    if not corridors:
+        lines.append("No score corridor data available.")
+        lines.append("")
+        return "\n".join(lines)
+    
+    total_tasks = report.board_summary.total_tasks
+    
+    if total_tasks == 0:
+        lines.append("No tasks to analyze.")
+        lines.append("")
+        return "\n".join(lines)
+    
+    # Load corridor targets from config
+    from src.config.scoring_loader import load_scoring_config
+    from pathlib import Path
+    
+    config_path = Path("config/scoring.yaml")
+    config = load_scoring_config(config_path) if config_path.exists() else {}
+    corridors_config = config.get("corridors", [])
+    
+    # Build target map
+    target_map = {}
+    for c in corridors_config:
+        score_range = c.get("score", [])
+        if len(score_range) == 2:
+            key = f"{score_range[0]}-{score_range[1]}"
+            target_map[key] = c.get("target", [0, 0])
+    
+    # Table header
+    lines.append("| Corridor | Current | Target | Status |")
+    lines.append("|----------|---------|--------|--------|")
+    
+    corridor_order = [
+        ("21-25", "21-25"),
+        ("16-20", "16-20"),
+        ("11-15", "11-15"),
+        ("6-10", "6-10"),
+        ("1-5", "1-5"),
+    ]
+    
+    for corridor_key, display_name in corridor_order:
+        corridor = corridors.get(corridor_key)
+        if corridor is None:
+            continue
+        
+        current = corridor.task_count
+        target = target_map.get(corridor_key, [0, 0])
+        target_str = f"{target[0]}-{target[1]}"
+        
+        # Determine status
+        if target[0] <= current <= target[1]:
+            status = "✅"
+        elif current < target[0]:
+            status = "⬇️ Below"
+        else:
+            status = "⬆️ Above"
+        
+        lines.append(f"| {display_name} | {current} | {target_str} | {status} |")
     
     lines.append("")
     

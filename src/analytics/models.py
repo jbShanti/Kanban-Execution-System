@@ -437,9 +437,74 @@ class FocusAttentionAnalytics:
     ]
     
 from datetime import date, datetime
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from typing import Optional
 
 # ... другие импорты ...
+
+@dataclass(frozen=True)
+class HealthIndexDetail:
+    """Detailed breakdown of Health Index calculation."""
+    base_score: int = 100
+    corridor_21_25_bonus: int = 0
+    zero_overdue_bonus: int = 0
+    score_coverage_bonus: int = 0
+    tag_coverage_bonus: int = 0
+    analytics_coverage_bonus: int = 0
+    wip_penalty: int = 0
+    stale_penalty: int = 0
+    overdue_penalty: int = 0
+    final_score: int = 100
+    
+    def to_dict(self) -> dict:
+        return {
+            "base_score": self.base_score,
+            "corridor_21_25_bonus": self.corridor_21_25_bonus,
+            "zero_overdue_bonus": self.zero_overdue_bonus,
+            "score_coverage_bonus": self.score_coverage_bonus,
+            "tag_coverage_bonus": self.tag_coverage_bonus,
+            "analytics_coverage_bonus": self.analytics_coverage_bonus,
+            "wip_penalty": self.wip_penalty,
+            "stale_penalty": self.stale_penalty,
+            "overdue_penalty": self.overdue_penalty,
+            "final_score": self.final_score,
+        }
+
+
+@dataclass(frozen=True)
+class DecisionMatrixTask:
+    """Task entry in the Decision Matrix (Top 5 for today)."""
+    title: str
+    score: int
+    status: str
+    estimated_time: str
+    recommendation: str
+
+
+@dataclass(frozen=True)
+class RescheduledTask:
+    """Task that was rescheduled to another date."""
+    title: str
+    score: int
+    new_date: date
+
+
+@dataclass(frozen=True)
+class DynamicsMetric:
+    """Comparison metric with previous day."""
+    metric_name: str
+    previous_value: str
+    current_value: str
+    change: str
+
+
+@dataclass(frozen=True)
+class Insight:
+    """Qualitative insight for the Morning Brief."""
+    number: int
+    emoji: str
+    text: str
+
 
 @dataclass(frozen=True)
 class ExecutionReport:
@@ -462,8 +527,17 @@ class ExecutionReport:
     # 2. CORE ANALYTICS
     # ============================================================
     board_health: BoardHealth = None  # type: ignore
-    board_summary: BoardSummary = None  # type: ignore  # ← ДОБАВИТЬ
+    board_summary: BoardSummary = None  # type: ignore
     executive_summary: ExecutiveSummary = None  # type: ignore
+    
+    # ============================================================
+    # 3. MORNING BRIEF EXTENSIONS
+    # ============================================================
+    health_index_detail: Optional[HealthIndexDetail] = None
+    decision_matrix: tuple[DecisionMatrixTask, ...] = field(default_factory=tuple)
+    rescheduled_tasks: tuple[RescheduledTask, ...] = field(default_factory=tuple)
+    dynamics: tuple[DynamicsMetric, ...] = field(default_factory=tuple)
+    insights: tuple[Insight, ...] = field(default_factory=tuple)
         
 @dataclass(slots=True)
 class AnalyticsSnapshot:

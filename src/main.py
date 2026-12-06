@@ -8,6 +8,7 @@ from src.parser.parser import parse_markdown_file
 from src.analytics.service import generate_execution_report
 from src.analytics.models import ExecutionReport
 from src.reporting.execution_report_composer import compose_execution_report
+from src.reporting.morning_brief_composer import compose_morning_brief
 
 
 def find_real_board() -> Path:
@@ -60,14 +61,18 @@ def verify_determinism(board, analysis_date: date) -> bool:
 
 
 def main() -> None:
-    """Generate Daily Execution Report from a Kanban board markdown file."""
-    parser = argparse.ArgumentParser(description="Generate Daily Execution Report")
+    """Generate Daily Execution Report or Morning Brief from a Kanban board markdown file."""
+    parser = argparse.ArgumentParser(description="Generate Daily Execution Report or Morning Brief")
     parser.add_argument("--date", type=date.fromisoformat, default=None,
                         help="Analysis date (YYYY-MM-DD)")
     parser.add_argument("--output", type=Path, default=None,
                         help="Output file path (default: report.md next to board file)")
     parser.add_argument("--input", "--board", type=Path, default=None,
                         help="Path to the Kanban board markdown file (required if default board not found)")
+    parser.add_argument("--morning-brief", action="store_true",
+                        help="Generate Morning Brief instead of Daily Execution Report")
+    parser.add_argument("--compare-date", type=date.fromisoformat, default=None,
+                        help="Previous date for comparison in Morning Brief (YYYY-MM-DD)")
     args = parser.parse_args()
 
     # ── Find and parse the board ─────────────────────────────
@@ -100,13 +105,18 @@ def main() -> None:
     print(f"📊 Report ID: {report.report_id[:8]}...")
     print(f"📅 Analysis Date: {report.analysis_date}")
 
-    # ── Render Execution Report ──────────────────────────────
-    markdown = compose_execution_report(report)
+    # ── Render Report ────────────────────────────────────────
+    if args.morning_brief:
+        markdown = compose_morning_brief(report, compare_date=args.compare_date)
+        default_name = "morning_brief.md"
+    else:
+        markdown = compose_execution_report(report)
+        default_name = "report.md"
     
     # ── Determine output path ────────────────────────────────
     if args.output is None:
         # Default: report.md next to the board file
-        output_path = board_path.parent / "report.md"
+        output_path = board_path.parent / default_name
     else:
         output_path = args.output
     
