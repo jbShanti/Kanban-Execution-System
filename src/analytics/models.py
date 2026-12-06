@@ -526,9 +526,9 @@ class ExecutionReport:
     # ============================================================
     # 2. CORE ANALYTICS
     # ============================================================
-    board_health: BoardHealth = None  # type: ignore
-    board_summary: BoardSummary = None  # type: ignore
-    executive_summary: ExecutiveSummary = None  # type: ignore
+    board_health: BoardHealth | None = None
+    board_summary: BoardSummary | None = None
+    executive_summary: ExecutiveSummary | None = None
     
     # ============================================================
     # 3. MORNING BRIEF EXTENSIONS
